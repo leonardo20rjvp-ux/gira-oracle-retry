@@ -1,0 +1,49 @@
+name: Criar VM Oracle (gira-server)
+
+# Tenta criar a VM Always Free a cada 20 min ate conseguir.
+# Quando a VM existir, o workflow se desliga sozinho.
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: criar-vm
+  cancel-in-progress: false
+
+jobs:
+  tentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar SDK da Oracle
+        run: pip install -r requirements.txt
+
+      - name: Tentar criar a VM
+        id: tentar
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_REGION: sa-saopaulo-1
+          SSH_PUB: ${{ secrets.SSH_PUB }}
+        run: python criar_vm.py
+
+      - name: Desligar o agendamento (VM criada)
+        if: steps.tentar.outputs.criada == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable criar-vm.yml -R ${{ github.repository }}

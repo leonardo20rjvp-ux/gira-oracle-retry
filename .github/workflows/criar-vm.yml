@@ -1,7 +1,7 @@
 name: Criar VM Oracle (gira-server)
 
-# Tenta criar a VM Always Free a cada 20 min ate conseguir.
-# Quando a VM existir, o workflow se desliga sozinho.
+# Tenta criar as VMs Always Free (ARM 2/12 e Micro 1 GB) 3x por hora ate conseguir.
+# Quando as duas existirem, o workflow se desliga sozinho.
 on:
   schedule:
     - cron: "7,27,47 * * * *"
@@ -42,8 +42,19 @@ jobs:
           SSH_PUB: ${{ secrets.SSH_PUB }}
         run: python criar_vm.py
 
-      - name: Desligar o agendamento (VM criada)
-        if: steps.tentar.outputs.criada == 'sim'
+      - name: Tentar criar a VM Micro (1 GB)
+        id: micro
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_REGION: sa-saopaulo-1
+          SSH_PUB: ${{ secrets.SSH_PUB }}
+        run: python criar_micro.py
+
+      - name: Desligar o agendamento (as duas VMs criadas)
+        if: steps.tentar.outputs.criada == 'sim' && steps.micro.outputs.micro == 'sim'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable criar-vm.yml -R ${{ github.repository }}

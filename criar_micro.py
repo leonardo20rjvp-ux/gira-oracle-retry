@@ -10,6 +10,13 @@ import time
 
 import oci
 
+
+def saida(chave, valor):
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a") as f:
+            f.write(f"{chave}={valor}\n")
+
 NOME = "gira-micro"
 SHAPE = "VM.Standard.E2.1.Micro"
 ATIVOS = {"PROVISIONING", "STARTING", "RUNNING", "STOPPING", "STOPPED"}
@@ -50,6 +57,7 @@ def main():
         inst = existentes[0]
         print(f"Ja existe: {inst.display_name} ({inst.lifecycle_state})")
         print(f"IP_PUBLICO={ip_publico(config, compute, tenancy, inst.id)}")
+        saida("micro", "sim")
         return 0
 
     ad = iam.list_availability_domains(tenancy).data[0].name
@@ -76,9 +84,14 @@ def main():
         inst = compute.launch_instance(detalhes).data
     except oci.exceptions.ServiceError as e:
         print(f"Sem sucesso ({e.status} {e.code}): {e.message}")
+        saida("micro", "nao")
+        # Falta de vaga ou limite de requisicoes: esperado, tenta de novo no proximo ciclo.
+        if e.status in (429, 500) or "capacity" in str(e.message).lower():
+            return 0
         return 1
     print(f"CRIADA: {inst.display_name} {inst.id}")
     print(f"IP_PUBLICO={ip_publico(config, compute, tenancy, inst.id)}")
+    saida("micro", "sim")
     return 0
 
 

@@ -4,7 +4,7 @@ name: Criar VM Oracle (gira-server)
 # Quando a VM existir, o workflow se desliga sozinho.
 on:
   schedule:
-    - cron: "*/20 * * * *"
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
 
 permissions:

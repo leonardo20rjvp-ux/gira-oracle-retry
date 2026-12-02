@@ -1,7 +1,9 @@
 name: Criar VM Oracle (gira-server)
 
-# Tenta criar as VMs Always Free (ARM 2/12 e Micro 1 GB) 3x por hora ate conseguir.
-# Quando as duas existirem, o workflow se desliga sozinho.
+# Tenta criar as VMs Always Free (ARM 2/12 e Micro 1 GB) ate conseguir.
+# Cada execucao tenta, espera 15 min e dispara a proxima (corrente), porque o cron do
+# GitHub nao dispara em repo/conta nova. O cron fica de reserva.
+# Quando as duas VMs existirem, a corrente para e o workflow se desliga.
 on:
   schedule:
     - cron: "7,27,47 * * * *"
@@ -18,7 +20,7 @@ concurrency:
 jobs:
   tentar:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -58,3 +60,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable criar-vm.yml -R ${{ github.repository }}
+
+      - name: Agendar a proxima tentativa (15 min)
+        if: always() && !(steps.tentar.outputs.criada == 'sim' && steps.micro.outputs.micro == 'sim')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 900
+          gh workflow run criar-vm.yml -R ${{ github.repository }} --ref main
